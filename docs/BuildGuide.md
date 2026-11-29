@@ -399,13 +399,21 @@ problems that single-key testing cannot reveal.
 The first electronics prototype uses a complete representative sensor group
 before committing to the `122`-key wiring harness or a sensor-local PCB.
 
+![Analog input architecture](AnalogInputArchitecture.drawio.svg)
+
+[Editable Draw.io source](AnalogInputArchitecture.drawio). The SVG is generated
+from this source and must be regenerated after changes.
+
 | Field | Initial value | Prototype rule |
 |---|---|---|
-| Real-time controller | `Teensy 4.1` | Sensor scan, key-state evaluation, USB-MIDI, and 5-pin DIN remain local real-time tasks. A later Raspberry Pi may handle higher-level protocol or sound-control work, but must not determine scan timing. |
-| Hall sensor | `Allegro A1324LUA-T` | One ratiometric analog sensor per key, powered from the analog sensor rail and read as a calibrated position signal. |
-| Multiplexer topology | `8 x CD74HC4067`, 16:1 | Each mux serves up to 16 Hall outputs. Their four address lines are common; all eight mux outputs are acquired in parallel on eight separate Teensy ADC inputs. |
-| Channel count | `122` | Eight address positions acquire `8 x 16 = 128` possible channels. Six unused inputs must be tied to a defined quiet analog level or otherwise handled explicitly in firmware; do not leave them floating. |
+| Real-time controller | `Teensy 4.1` | The first stage uses the Teensy alone for sensing, MIDI processing, direct USB-MIDI, and 5-pin DIN. Any later back-end must not determine scan timing. |
+| Hall sensor | `Allegro A1324LUA-T` | One ratiometric analog sensor per key; supply at nominal `5 V` within its `4.5-5.5 V` specified range and read as a calibrated position signal. |
+| Multiplexer topology | `8 x CD74HCT4067`, 16:1 | Supply the HCT devices at nominal `5 V`; each handles up to 16 Hall outputs and has a separate Teensy analog input. Their four shared address lines accept Teensy `3.3 V` logic through the HCT TTL-compatible inputs. Do not substitute `CD74HC4067` without checking or adapting the logic levels. |
+| Hall output scaling | One divider per mux output | First candidate: `10 kOhm` from mux output to ADC input and `12 kOhm` from ADC input to ground, `1%` resistors. This gives nominally `2.73 V` at `5 V` and `3.0 V` at `5.5 V`, before tolerance. Verify worst-case levels, protection, power sequencing, and settling; Teensy inputs are not `5 V` tolerant. |
+| Channel count | `122` | Sixteen address positions acquire `8 x 16 = 128` possible channels. Six unused inputs must be tied to a defined quiet analog level or otherwise handled explicitly in firmware; do not leave them floating. |
 | Address-block timing | Read address `n`, immediately set `n + 1`, process and queue block `n` while block `n + 1` settles, then read `n + 1` | The common address cannot advance between individual mux-output reads. One address block is therefore the atomic scan unit. |
+| ADC acquisition | Eight analog input pins, two ADC converters | Read the eight values sequentially or in pairs; they are not eight simultaneous conversions. Complete all eight before changing address, account for converter and acquisition time, and measure inter-channel skew. |
+| Full-scan target | `0.5 ms`, or `2 kHz` per key | An unverified goal: `31.25 us` per address block, including acquisition and non-overlapped work. Processing and buffered transmission can overlap settling, but cannot eliminate its physical minimum. |
 | Initial address-settling allowance | About `90 us` | Deliberately conservative first value. It covers mux switching, sensor-output/wiring settling, and ADC sample-and-hold acquisition; reduce only after raw-data measurements show no address residue or timing-sensitive noise. |
 | Hall-output capacitors | None initially | Do not add output-to-ground RC capacitors before measurement. They can increase the selected channel's settling time and make dynamic position measurements less representative. |
 | Group supply bulk decoupling | `10 uF` at each physical supply-injection end of a group | Baseline against wiring resistance and low-frequency supply movement; placement follows the actual group harness, not an arbitrary sensor count. |
@@ -420,10 +428,57 @@ filtering, not to omit the small group-level supply capacitors.
 The electronics prototype must log raw ADC blocks while keys move and compare
 address-settling allowances of approximately `10`, `20`, `40`, `60`, and
 `90 us`. For each setting, record rest noise, channel-to-channel residue after
-an address change, repeatability, full-travel headroom, and supply ripple. Test
+an address change, repeatability, full-travel headroom, supply ripple, actual
+full-scan time, and the skew within each eight-value block. Validate the output
+dividers and ADC acquisition together, including supply variation and startup or
+shutdown sequencing. Test
 the baseline group-end capacitors first; add local ceramics only for an observed
 failure mode. Retain the shortest interval that is clean across a full group
 with its intended cable length and scan load.
+
+### Signal Processing And Expansion Candidates
+
+![Processing, protocol and sound options](SystemOptions.drawio.svg)
+
+[Editable Draw.io source](SystemOptions.drawio). The SVG is generated from this
+source and must be regenerated after changes. The first stage is Teensy-only;
+the other paths show possible later extensions, not committed hardware.
+
+- Record rest, normal-travel / aftertouch-onset, and full-aftertouch readings
+	for each key. Define a repeatable force for the full-aftertouch calibration;
+	verify the intermediate response before choosing linear or measured mapping.
+- Prototype common normalized positions and signed motion values for keys and
+	analog controls, using successive scans and actual sample times. `16-bit`
+	fields are a candidate format, not a statement of ADC precision; velocity
+	scaling, smoothing, attack detection and note thresholds remain open.
+- For a first playable Teensy-only implementation, test attack velocity from
+	the elapsed time between two position thresholds, with hysteresis and an
+	adjustable response curve. Record time-referenced raw trajectories across
+	playing dynamics and key families before adding more elaborate rules.
+- A later back-end could use a Raspberry Pi, x86 mini-PC, or Ethernet-equipped
+	ESP32 for protocol / configuration tasks. Only a suitable computer is a
+	candidate host for SuperCollider or Pianoteq. Calibration storage and link
+	design remain open.
+- Preserve USB-MIDI and DIN-MIDI. Optional MPE and OSC, as well as standalone
+	sound from SuperCollider, Pianoteq or sample engines, remain candidates.
+	Verify receiver capabilities, quarter-tone mapping, polyphony and routing.
+- For a standalone sound prototype, evaluate an audio DAC with balanced stereo
+	line outputs and a suitable headphone path. Measure key-to-audio latency,
+	audio dropouts and processor load during sustained polyphony and web activity.
+- Test the Teensy-to-back-end link with realistic peak traffic, timestamps and
+	non-blocking buffering. Two `16-bit` fields for all `122` keys at `2 kHz`
+	already require `976 kB/s` before framing; event format and rates are open.
+
+Candidate references: [Raspberry Pi 4](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/),
+[Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/),
+[SuperCollider](https://supercollider.github.io/),
+[Pianoteq manual](https://www.modartt.com/user_manual?product=pianoteq&lang=en),
+[MPE](https://midi.org/mpe-midi-polyphonic-expression), and
+[HiFiBerry DAC2 Pro XLR](https://www.hifiberry.com/shop/boards/dac2proxlr/).
+
+References: [TI CD74HCT4067](https://www.ti.com/product/CD74HCT4067),
+[Allegro A1324](https://www.allegromicro.com/en/products/sense/linear-and-angular-position/linear-sensors-1d/a1324-5-6),
+and [PJRC Teensy specifications](https://www.pjrc.com/teensy/techspecs.html).
 
 ## Preserved Technical Decisions
 

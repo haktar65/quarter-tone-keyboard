@@ -157,10 +157,10 @@ Mandatory maintenance rules:
 - **Layout:** Kassel Principle (Organ St. Martin, Kassel) — three depth planes, three height planes per octave
 - **Scope:** 61 base keys (5 octaves + 1 C) = 122 keys total with QT extension
 - **Sensor concept:** One A1324LUA-T linear Hall sensor per key, Ø4×3 mm N45 magnet on key. Continuous analog signal → velocity from time between thresholds; aftertouch from last 1–2 mm into elastomer stop. No FSR, no purchased keybed.
-- **Aftertouch:** Resione F80 form part in captive pocket geometry (preferred) or Shore A 30–40 O-ring. Target: 3–4 mm travel, 0.5–1.0 N.
-- **MIDI:** 24-tone mapping, notes 0–121, no MPE. Scala tuning in Logic Pro + SuperCollider.
-- **Microcontroller:** Teensy 4.1 (600 MHz, native USB-MIDI). 8× CD74HC4067 16:1 mux → 8 analog pins for 122 channels.
-- **Firmware architecture:** Teensy = real-time sensor front-end only. Raspberry Pi (Phase 2) = protocol back-end (MIDI/OSC/SuperCollider). Compressed event format ~4 bytes/event.
+- **Aftertouch:** 3 mm EPDM solid cord with 2 mm felt contact layer; target just under 2 mm additional travel at the key front. Final force and travel require prototype validation.
+- **MIDI:** 24-tone mapping, notes 0–121, with Scala tuning in Logic Pro + SuperCollider. MPE is an option under consideration, not a confirmed output mode.
+- **Microcontroller:** Teensy 4.1 (600 MHz, native USB-MIDI). 8× CD74HCT4067 16:1 mux → 8 analog pins for 122 channels; nominal 5 V Hall / mux supply and one 5 V-to-3.3 V divider per mux output. The Teensy has two ADC converters, so the eight values per address are not sampled simultaneously.
+- **Firmware architecture:** The first stage is Teensy-only: real-time sensing, motion interpretation and direct MIDI. A later back-end and optional sound generation remain open; candidates include an Ethernet-equipped ESP32 for protocol tasks or a Pi / x86 computer. Target a 0.5 ms full scan, subject to ADC and settling measurements.
 - **Frame:** SLA Tough Resin half-octave modules. 4 mm steel pivot pin per module.
 - **Base structure:** Aluminium square tube frame with ASA node connectors (internal knurling + epoxy + M4 heat-set inserts).
 - **Key material:** Polymaker PolyLite ASA (Tg ~108°C), printed upright.
@@ -179,9 +179,12 @@ Mandatory maintenance rules:
 2. Final sensor position, split-pin line, and full-aftertouch conversion for the active synth branch
 3. Test bench build: one main key + one QT key with full sensor, spring, weight, and aftertouch stack
 
-<!-- mermaid-ai-skills:start -->
-## Mermaid Diagrams
+## Diagram Tool
 
-When the user asks to create, edit, or visualize a diagram, follow the
-instructions in `.github/instructions/mermaid.instructions.md`.
-<!-- mermaid-ai-skills:end -->
+- Draw.io Desktop provides a local command-line exporter. On this Windows
+    installation, the executable is `C:\Program Files\draw.io\draw.io.exe`;
+    locate it independently on other machines.
+- For Draw.io diagrams, keep the editable `.drawio` file as the source and
+    export a `.drawio.svg` for Markdown. Regenerate the SVG after source edits.
+- In PowerShell, export with embedded editable diagram data using:
+    `& "C:\Program Files\draw.io\draw.io.exe" --export --format svg --embed-diagram --border 10 --output "<output.drawio.svg>" "<source.drawio>"`.

@@ -44,7 +44,7 @@ The branch change does not affect these decisions:
 - scope: `61` main keys plus `61` quarter-tone keys
 - key sensing: one Hall sensor per key
 - aftertouch principle: travel into an elastomeric stop rather than FSR-based force sensing
-- firmware split: real-time sensor front-end plus higher-level protocol/control layer
+- first firmware stage: Teensy-only sensing, motion interpretation, and direct MIDI output
 - stage focus: USB-MIDI, 5-pin DIN, performance controllers
 
 ## Mechanical Consequences of the New Direction
@@ -153,27 +153,60 @@ horizontal at full aftertouch.
 
 The action-family switch does not change the preferred electronics architecture:
 
-- Teensy remains the real-time sensor front-end
+- Teensy handles both the real-time sensor front-end and the first MIDI-processing stage without a second processor
 - Hall sensors remain the key-position sensing basis
 - selected Hall sensor: `Allegro A1324LUA-T`, a linear ratiometric analog Hall sensor in the `TO-92S` package; use one sensor per key
 - use the continuous analog position signal for velocity threshold timing and aftertouch evaluation
 - multiplexed analog acquisition remains acceptable
-- optional second processor / protocol back-end remains open
+- a later protocol / configuration back-end and optional internal sound generation remain possible extensions, to be revisited once the keyboard is operational
+
+## Candidate Signal Processing And System Options
+
+The first stage is Teensy-only. The following processing details and later
+extensions are working directions, not a finalized protocol or hardware choice:
+
+- calibrate each key at rest, normal-travel / aftertouch onset, and a repeatable full-aftertouch reference under a defined force. Map corresponding points to common values across all four key families; `80%` of the normalized range for the normal endpoint is an illustrative starting point, not a fixed decision
+- verify sensor monotonicity and the relation between magnetic signal and travel. Piecewise linear scaling is a first candidate; use a measured calibration curve if needed. Normalized aftertouch position is not a direct measurement of force
+- consider `16-bit` normalized position and signed velocity fields for keys and analog controls. The representation does not imply `16-bit` ADC accuracy; the precise velocity units, filtering, encoding and transport remain open
+- derive motion from successive time-referenced scans, without a second measurement of each key within a scan. For the first playable version, test a simple two-position attack-velocity estimate and adjustable response curve on the Teensy; distinguish attack velocity from continuous signed motion. Record representative raw trajectories before adopting more elaborate rules
+- keep calibration data available to the Teensy for independent scanning; a back-end web application could display raw values, guide calibration, and send updated parameters. Storage, versioning and safe updates are not yet designed
+- preserve USB-MIDI and 5-pin DIN as stage interfaces. Conventional MIDI, optional MPE and OSC are candidates; MPE and per-note expression depend on the receiver, channel allocation and output bandwidth. Routing and USB device/host roles remain open
+- later back-end candidates include a Raspberry Pi, x86 mini-PC, or an Ethernet-equipped ESP32 for protocol / configuration tasks. An ESP32 is not a host for SuperCollider or Pianoteq; any processor split and link remain open
+- standalone audio is an optional expansion. A stereo DAC with balanced line outputs and a headphone path is a stage-oriented candidate; sound quality, latency, CPU load and the `24`-tone mapping require testing with the chosen engine and interface
+
+At `2 kHz`, transmitting all `122` keys as two `16-bit` values would require
+`976 kB/s` before identifiers, timestamps and framing. Event-based transmission
+may reduce average traffic, but must retain attacks, releases, relevant motion
+history and bounded latency. Link, event format and buffering are not decided.
 
 ## Active Multiplexed Scan and Decoupling Direction
 
 Update September 2026: the initial electronics prototype is a complete grouped
 Hall-sensor front end, rather than a single sensor on an ideal short connection.
 
-- use `8 x CD74HC4067` analog multiplexers, each with one separate Teensy ADC
-	input; the four mux address lines are shared, giving eight simultaneous values
-	per address position and capacity for `128` inputs
+- use `8 x CD74HCT4067` analog multiplexers for the `5 V` Hall-sensor signal
+	path, each with a separate Teensy analog input. The four address lines are
+	shared and can be driven by the Teensy's `3.3 V` logic because the HCT inputs
+	have TTL-compatible thresholds. The `16` address positions provide capacity
+	for `128` sensor inputs
+- the A1324LUA-T and HCT multiplexers require a nominal `5 V` supply. Reduce
+	each mux output to the Teensy's `0-3.3 V` analog range with one divider per
+	mux, not one per sensor. A `10 kOhm` series / `12 kOhm` to ground divider
+	using `1%` resistors is the first prototype candidate; check supply and
+	resistor tolerances, power sequencing, protection, and ADC settling before use
+- eight analog input pins are not eight ADCs: the Teensy 4.1 has two converters,
+	so the eight readings of an address block are taken sequentially or in pairs,
+	and are not simultaneous
 - treat the eight mux outputs at a common address as an atomic acquisition
-	block. Read block `n`, change the common address immediately to `n + 1`, then
-	process or queue block `n` while the next block settles
+	block. Complete all eight readings of block `n`, change the common address to
+	`n + 1`, then process or queue block `n` while the next block settles
+- target a `0.5 ms` full scan (`2 kHz` per key): `31.25 us` per address block,
+	including the eight ADC acquisitions and any work that cannot overlap settling.
+	This is an unverified target, not a measured performance guarantee
 - start with about `90 us` address settling. This is intentionally conservative
 	and should cover the selected Hall output, harness, mux, and ADC acquisition
-	path; raw ADC data determines whether it can be reduced
+	path; raw ADC data determines whether it can be reduced. At that allowance,
+	the scan cannot meet the `0.5 ms` target even when processing overlaps settling
 - do not add Hall-output capacitors initially. They are a dynamic signal filter
 	and can worsen address-switch settling; they require a demonstrated noise
 	benefit before becoming part of the design
