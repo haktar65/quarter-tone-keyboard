@@ -17,7 +17,8 @@ Public shorthand for GitHub-facing material: `QTKB`.
 - `docs/Research.md`: active concept and design rationale
 - `docs/BuildGuide.md`: active geometry, build, and prototyping document
 - `docs/archive/SteinwayLike/`: archived piano-like intermediate branch, including former `Research.md`, `BuildGuide.md`, and MP5 reference notes
-- `docs/CAD/`: OpenSCAD models and milestone geometry files
+- `docs/CAD/`: FreeCAD models, geometry data, and exports
+- `.github/agents/`: workspace-specific VS Code agents
 
 ## Working Method
 
@@ -39,9 +40,18 @@ Current collaboration pattern:
 
 - the AI first reloads repository instructions and active documents before making design proposals
 - active source priority is: `.github/copilot-instructions.md`, `README.md`, `docs/Research.md`, `docs/BuildGuide.md`, then relevant archive files only if needed
-- geometry decisions are expected to be carried in OpenSCAD files under `docs/CAD/` when practical
+- geometry decisions are reflected in the relevant FreeCAD models and CAD data under `docs/CAD/`; OpenSCAD may be used where appropriate
 - chat discussion should follow the language of the user's prompts, while repository documentation is kept in English
 - when a decision changes, the AI is expected to update the relevant repository documents so later sessions inherit the result
+
+Select a project agent in the VS Code chat agent picker:
+
+- **QTKB Konstruktion**: mechanical and system design, calculations, and prototype decisions
+- **QTKB FreeCAD**: model changes, links, assemblies, and geometry checks
+- **QTKB Firmware**: Teensy sensing, signal processing, and MIDI implementation
+
+All three follow the same workspace instructions and active documentation. They
+are project-local and do not change user-wide VS Code settings.
 
 Typical startup summary for a fresh session:
 

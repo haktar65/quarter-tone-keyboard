@@ -28,7 +28,8 @@ Building a professional, stage-ready **quarter-tone keyboard** as a MIDI input d
 ```
 repo-root/
 ├── .github/
-│   └── copilot-instructions.md   ← this file
+│   ├── copilot-instructions.md   ← this file
+│   └── agents/                   ← workspace-specific VS Code agents
 ├── README.md                     ← English project overview
 ├── .gitignore
 └── docs/
@@ -122,7 +123,7 @@ Mandatory maintenance rules:
 
 - Design decisions and research → `docs/Research.md`
 - Concrete build steps, BOM, schematics → `docs/BuildGuide.md`
-- Geometry discussions → OpenSCAD `.scad` files in `docs/CAD/` (preferred over ASCII diagrams)
+- Geometry discussions → use the relevant existing FreeCAD models and CAD data in `docs/CAD/`; use OpenSCAD when appropriate
 - Technical depth: physicist level, no basics
 - Chat language: follow the language of the user's prompts; documentation language: English
 - Concise, no padding
@@ -139,9 +140,8 @@ Mandatory maintenance rules:
 - QST top-side span: `Y = 116-170 mm`, rest height `+24 mm` above MWT plane
 - Active aftertouch stack: `3 mm` EPDM solid cord plus `2 mm` felt strip; `QT` integrates the buffer groove in the lever geometry, while `MT` keeps the buffer mostly in the raster with only about `4 mm` protruding above it
 - Current direct-under-key aftertouch assumption: same local force law per key type, with about `+2 mm` additional reserve beyond normal travel, but with different `MT` and `QT` buffer packaging
-- Splint / buffer / sensor are now packaged as one reaction group per key family, referenced `5 mm` behind the key front edge in the full-aftertouch tilt state
-- Active guide splints: brass, `2.5 mm` diameter, with variable lengths by key family; current sensor-to-splint spacing inside the reaction group is about `22 mm` centre-to-centre
-- Current PTFE guide lengths: `18 mm` for `MT`, `15 mm` for `QT`
+- Buffer and sensor remain in the reaction group per key family, referenced `5 mm` behind the key front edge in the full-aftertouch tilt state; the lateral guide is separate at the rear zero stop
+- Active rear-guide prototype: straight `2.5 mm` brass splint, `25 mm` free working length, tilted `4 deg` in local `YZ`; vertical oval PTFE tube with `10 mm` axial bearing length
 - The `30 mm` clearance rule now applies to ferromagnetic hardware around the Hall sensors, especially steel screws, washers, frame parts, and floor-side metal below the sensor
 - Rear zero stop remains at `Y = 285 mm`; terminal end stop remains on the split-pin / guide line
 
@@ -175,7 +175,7 @@ Mandatory maintenance rules:
 
 ## Current Open Questions
 
-1. Final guide / bearing execution for tilted QT guide pins and whether PTFE inserts or direct ASA guidance work better in practice
+1. Validate the rear zero-stop brass splint and oval PTFE guide for friction, wear, lateral play and available motion
 2. Final sensor position, split-pin line, and full-aftertouch conversion for the active synth branch
 3. Test bench build: one main key + one QT key with full sensor, spring, weight, and aftertouch stack
 
