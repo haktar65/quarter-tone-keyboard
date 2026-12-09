@@ -94,6 +94,47 @@ After changing a module in VS Code, run `QTKB_Reload.FCMacro` again. Do not use
 `from qtkb.spreadsheet import link_cells` for interactive work, because that
 name does not follow later module reloads.
 
+## Refresh A Configured Link
+
+`qtkb.link.refresh(...)` reconnects an existing `App::Link` with Copy on Change
+enabled to its source and rebuilds its configuration properties. The active
+document must contain the link. Use its internal `Name` or a unique visible
+label; an internal `Name` takes precedence over a matching label.
+
+```python
+result = qtkb.link.refresh("bMWTLeverRearBody")
+print(result)
+```
+
+By default the source is the link's `LinkCopyOnChangeSource`. To use another
+already open source object, pass it explicitly:
+
+```python
+source = App.getDocument("SourceDocument").getObject("Body")
+result = qtkb.link.refresh("Link108", source=source)
+print(result)
+```
+
+If the recorded source is the link itself or a member of its old copy group,
+the command reports that object's document, internal name, and label. In that
+case, locate the original object and pass it explicitly as shown above; the old
+copy cannot safely identify its replacement automatically.
+
+The link, its placement, and its Copy on Change mode are retained. Configuration
+properties are retained only when the source has a Copy on Change property with
+the same name and FreeCAD type. Matching values and expressions are restored;
+expressions that fail on recompute and values that cannot be assigned are
+reported in `skipped`. Removed or type-changed properties are reported in
+`removed`. A matching name and type do not prove semantic compatibility: check
+the result and downstream geometry before saving.
+
+The command refuses to proceed when objects outside the old copy group refer
+directly to its members. Other references to removed configuration properties
+may still need manual repair. The command creates one undo transaction and does
+not save the document. With `Tracking`, FreeCAD can create a new local copy when
+restored values differ from the source; a previous copy group may remain when no
+new copy is needed.
+
 ## Spreadsheet Range Binding
 
 `qtkb.spreadsheet.link_cells(...)` fills a target spreadsheet range with
