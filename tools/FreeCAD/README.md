@@ -107,13 +107,21 @@ print(result)
 ```
 
 By default the source is the link's `LinkCopyOnChangeSource`. To use another
-already open source object, pass it explicitly:
+object in an already open document, pass its internal name or unique visible
+label and the source document's internal name or unique visible label:
 
 ```python
-source = App.getDocument("SourceDocument").getObject("Body")
-result = qtkb.link.refresh("Link108", source=source)
+result = qtkb.link.refresh(
+  "bMWTStampBody",
+  source="bStampBody",
+  source_document="ReactionGroups",
+)
 print(result)
 ```
+
+Internal names take precedence over matching labels. If `source_document` is
+omitted, a source name is resolved in the target document. An existing FreeCAD
+object may also be passed as `source` for compatibility with earlier calls.
 
 If the recorded source is the link itself or a member of its old copy group,
 the command reports that object's document, internal name, and label. In that

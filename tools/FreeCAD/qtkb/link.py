@@ -1,5 +1,7 @@
 """Refresh configured FreeCAD links from their source objects."""
 
+import FreeCAD as App
+
 from .transaction import get_document, transactional
 
 
@@ -27,7 +29,7 @@ def _check_copy_dependencies(link):
 
 
 @transactional("Refresh configured link")
-def refresh(link_name, source=None, document=None):
+def refresh(link_name, source=None, document=None, source_document=None):
     """Reconnect a link to its source and retain compatible configuration."""
     document = get_document(document)
     link = document.getObject(link_name)
@@ -44,7 +46,32 @@ def refresh(link_name, source=None, document=None):
         raise ValueError(f"App::Link not found: {link_name}")
     if link.LinkCopyOnChange == "Disabled":
         raise ValueError("The link does not have Copy on Change enabled.")
-    source = source or link.LinkCopyOnChangeSource
+    if isinstance(source, str):
+        if isinstance(source_document, str):
+            documents = App.listDocuments()
+            source_doc = documents.get(source_document)
+            if source_doc is None:
+                matches = [doc for doc in documents.values() if doc.Label == source_document]
+                if len(matches) > 1:
+                    raise ValueError(f"Source document label is ambiguous: {source_document}")
+                source_doc = matches[0] if matches else None
+            if source_doc is None:
+                raise ValueError(f"Source document not found: {source_document}")
+        else:
+            source_doc = source_document or document
+        source_name = source
+        source = source_doc.getObject(source_name)
+        if source is None:
+            matches = [obj for obj in source_doc.Objects if obj.Label == source_name]
+            if len(matches) > 1:
+                raise ValueError(f"Source object label is ambiguous: {source_name}")
+            source = matches[0] if matches else None
+        if source is None:
+            raise ValueError(f"Source object not found: {source_name}")
+    elif source_document is not None:
+        raise ValueError("source_document requires a source name or label.")
+    elif source is None:
+        source = link.LinkCopyOnChangeSource
     if source is None or not source.isValid():
         raise ValueError("The link has no valid source object; pass the original object with source=.")
     group = link.LinkCopyOnChangeGroup
